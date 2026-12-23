@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.5] - 2026-12-23
+
+### Added
+
+- Complete T01–T23 campaign with exhaustive DOT pairs, exhaustive DEQ code/scale sweeps, and directed QUANT and FP32 rounding boundaries.
+- Seeded mixed-operation regression, checker mutation test, and merged functional coverage with closure gates.
+
+### Changed
+
+- Use cycle-indexed vectors and reset-qualified black-box assertions for the full RTL regression.
+
 ## [0.1.4] - 2026-12-23
 
 ### Added

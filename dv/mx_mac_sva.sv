@@ -24,6 +24,28 @@ module mx_mac_sva (
     input logic [1023:0] out_fp
 );
 
+    logic [2:0] accepted;
+    logic [2:0] invalid_pipe;
+    logic [1:0] ops[3];
+
+    // Keep only reset-qualified port history to check bubbles as well as requests.
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            accepted <= '0;
+            invalid_pipe <= '0;
+            ops[0] <= '0;
+            ops[1] <= '0;
+            ops[2] <= '0;
+        end else begin
+            accepted <= {accepted[1:0], in_valid};
+            invalid_pipe <= {invalid_pipe[1:0], in_valid &&
+                (in_op == 2'd3 || in_fmt_a > 3'd5 || (in_op == 2'd0 && in_fmt_b > 3'd5))};
+            ops[0] <= in_op;
+            ops[1] <= ops[0];
+            ops[2] <= ops[1];
+        end
+    end
+
     // SVA samples pre-edge values, matching the specification's edge convention.
     property p_fixed_latency;
         @(posedge clk) disable iff (!rst_n)
@@ -34,7 +56,7 @@ module mx_mac_sva (
     // No output-valid pulse may occur without an accepted request three edges earlier.
     property p_no_spurious_response;
         @(posedge clk) disable iff (!rst_n)
-            out_valid |-> $past(in_valid, 3);
+            out_valid === accepted[2];
     endproperty
     assert property (p_no_spurious_response);
 
@@ -67,5 +89,18 @@ module mx_mac_sva (
             (out_dot == 32'h00000000 && out_mx == '0 && out_scale == 8'h00 && out_fp == '0);
     endproperty
     assert property (p_error_data_zero);
+
+    // Check legal error status and output exclusivity against the request in order.
+    assert property (@(posedge clk) disable iff (!rst_n)
+        out_err === invalid_pipe[2]);
+    assert property (@(posedge clk) disable iff (!rst_n)
+        (accepted[2] && !invalid_pipe[2] && ops[2] == 2'd0) |->
+        (out_mx === '0 && out_scale === '0 && out_fp === '0));
+    assert property (@(posedge clk) disable iff (!rst_n)
+        (accepted[2] && !invalid_pipe[2] && ops[2] == 2'd1) |->
+        (out_dot === '0 && out_fp === '0));
+    assert property (@(posedge clk) disable iff (!rst_n)
+        (accepted[2] && !invalid_pipe[2] && ops[2] == 2'd2) |->
+        (out_dot === '0 && out_mx === '0 && out_scale === '0));
 
 endmodule
