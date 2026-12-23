@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.3] - 2026-12-23
+
+### Changed
+
+- Switched the Questa smoke flow from the temporary stub to the real RTL source list.
+- Corrected testbench and SVA sampling to use the port value for specification cycle c+3.
+
+### Fixed
+
+- Corrected the rejected latency report after confirming the sampling error was in DV.
+
+### Removed
+
+- Deleted the temporary dead `mx_mac_top` stub after RTL delivery.
+
 ## [0.1.2] - 2026-12-23
 
 ### Added

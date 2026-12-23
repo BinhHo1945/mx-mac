@@ -14,9 +14,9 @@
 //
 // Notes:
 //   - Generated vector files will be written under sim_out/vectors/.
-//   - Inputs are driven at negedge clk; a following posedge ends specification
-//     cycle c. A response for c is checked at the negedge after c+3.
-//   - With STUB_DUT, only transport/protocol tests are expected to pass.
+//   - Inputs are driven at negedge clk; the following posedge ends specification
+//     cycle c. A c+3 response is sampled at the intervening negedge using its
+//     stable pre-edge value, before the rising edge that ends cycle c+3.
 `timescale 1ns / 1ps
 
 module tb_top;
@@ -151,18 +151,26 @@ module tb_top;
         end
     endtask
 
-    // Check a response at the documented post-c+3 negedge observation point.
+    // Check the stable response value in the current specification cycle.
+    task automatic chk_current_response(
+        input logic  exp_err,
+        input string name
+    );
+        chk_bit(out_valid, 1'b1, {name, " valid"});
+        chk_bit(out_err, exp_err, {name, " err"});
+        if (exp_err === 1'b1)
+            chk_zero_payload({name, " invalid"});
+    endtask
+
+    // Move to a negedge within the response cycle, then clear the next request.
     task automatic chk_response(
         input logic  exp_err,
         input string name
     );
         @(negedge clk);
-        // Clear valid before the next rising edge without changing this response.
+        // This preserves the present response while preventing a duplicate request.
         drive_idle();
-        chk_bit(out_valid, 1'b1, {name, " valid"});
-        chk_bit(out_err, exp_err, {name, " err"});
-        if (exp_err === 1'b1)
-            chk_zero_payload({name, " invalid"});
+        chk_current_response(exp_err, name);
     endtask
 
     // Verify that a complete reset suppresses in-flight responses.
@@ -189,7 +197,6 @@ module tb_top;
         send_request(OP_DOT, 3'd0, 3'd0, 1'b1);
         send_bubble();
         send_bubble();
-        send_bubble();
         chk_response(1'b0, "DOT latency");
         send_bubble();
         chk_bit(out_valid, 1'b0, "DOT post-response valid");
@@ -199,7 +206,6 @@ module tb_top;
     task automatic invalid_case();
         do_reset();
         send_request(OP_BAD, 3'd0, 3'd0, 1'b0);
-        send_bubble();
         send_bubble();
         send_bubble();
         chk_response(1'b1, "invalid op");
@@ -212,7 +218,7 @@ module tb_top;
         send_request(OP_QUANT, 3'd0, 3'd0, 1'b0);
         send_request(OP_BAD,   3'd0, 3'd0, 1'b0);
         send_request(OP_DEQ,   3'd0, 3'd0, 1'b0);
-        chk_response(1'b0, "stream DOT");
+        chk_current_response(1'b0, "stream DOT");
         chk_response(1'b0, "stream QUANT");
         chk_response(1'b1, "stream invalid");
         chk_response(1'b0, "stream DEQ");

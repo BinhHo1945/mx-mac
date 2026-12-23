@@ -24,18 +24,17 @@ module mx_mac_sva (
     input logic [1023:0] out_fp
 );
 
-    // Assertions sample before NBA updates, so the port value registered on the
-    // architectural c+3 edge is observed at the following assertion sample.
+    // SVA samples pre-edge values, matching the specification's edge convention.
     property p_fixed_latency;
         @(posedge clk) disable iff (!rst_n)
-            in_valid |-> ##4 out_valid;
+            in_valid |-> ##3 out_valid;
     endproperty
     assert property (p_fixed_latency);
 
     // No output-valid pulse may occur without an accepted request three edges earlier.
     property p_no_spurious_response;
         @(posedge clk) disable iff (!rst_n)
-            out_valid |-> $past(in_valid, 4);
+            out_valid |-> $past(in_valid, 3);
     endproperty
     assert property (p_no_spurious_response);
 
@@ -55,7 +54,7 @@ module mx_mac_sva (
     property p_invalid_response;
         @(posedge clk) disable iff (!rst_n)
             (in_valid && ((in_op == 2'd3) || (in_fmt_a > 3'd5) ||
-                          ((in_op == 2'd0) && (in_fmt_b > 3'd5)))) |-> ##4
+                          ((in_op == 2'd0) && (in_fmt_b > 3'd5)))) |-> ##3
             (out_valid && out_err && out_dot == 32'h00000000 && out_mx == '0 &&
              out_scale == 8'h00 && out_fp == '0);
     endproperty

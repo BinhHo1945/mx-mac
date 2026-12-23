@@ -1,16 +1,14 @@
 # Purpose:
-#   Run the temporary-stub smoke test and Python golden-model unit tests.
+#   Run the real-RTL Questa smoke test and Python golden-model unit tests.
 #
 # Operation:
-#   All build artefacts are placed beneath sim_out/. Replace STUB_DUT=1 with
-#   RTL compilation through ../rtl/rtl.f when the RTL is delivered.
+#   All build artefacts are placed beneath sim_out/. RTL is compiled only by
+#   the ordered source list in ../rtl/rtl.f; this flow never uses a stub DUT.
 
 SIM_OUT ?= ../sim_out
 PYTHON ?= python
 QUESTA ?= vsim
 VLOG ?= vlog
-STUB_DUT ?= 1
-
 .PHONY: model-test smoke clean
 
 model-test:
@@ -18,7 +16,9 @@ model-test:
 
 smoke:
 	mkdir -p $(SIM_OUT)/smoke
-	cd $(SIM_OUT)/smoke; $(VLOG) -sv ../../dv/mx_mac_stub.sv ../../dv/mx_mac_sva.sv ../../dv/tb_top.sv; $(QUESTA) -c tb_top -do "run -all; quit -f"
+	cd $(SIM_OUT)/smoke; vlib work
+	cd ..; $(VLOG) -work $(abspath $(SIM_OUT)/smoke/work) -sv -f rtl/rtl.f dv/mx_mac_sva.sv dv/tb_top.sv
+	cd $(SIM_OUT)/smoke; $(QUESTA) -c -lib work tb_top -do "run -all; quit -f"
 
 clean:
 	rm -rf $(SIM_OUT)
