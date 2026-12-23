@@ -1,0 +1,27 @@
+# Local-only instruction files (never commit)
+CLAUDE.md
+AGENTS.md
+
+# Local-only reports
+report.md
+bug_reports/
+
+# Generated simulation and build outputs
+sim_out/
+dv/results/
+work/
+obj_dir/
+transcript
+*.wlf
+*.vcd
+*.fst
+*.ucdb
+*.vdb/
+*.log
+
+# Python cache files
+__pycache__/
+.pytest_cache/
+
+# Locally fetched dependencies
+third_party/
