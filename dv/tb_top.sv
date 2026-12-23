@@ -8,12 +8,14 @@
 //   TEST 2: DOT fixed latency and output group zeroing.
 //   TEST 3: Invalid operation response and error qualification.
 //   TEST 4: Back-to-back mixed-operation transport ordering.
+//   TEST 11: Model-driven DOT, QUANT and exhaustive unit-scale DEQ decode.
 //
 // Clock:
 //   100 MHz, period = 10 ns (CLK_PERIOD = 10).
 //
 // Notes:
-//   - Generated vector files will be written under sim_out/vectors/.
+//   - +VECTORS names the generated file for T11. ALL requires this file
+//     to include T11 in addition to the standalone protocol tests.
 //   - Inputs are driven at negedge clk; the following posedge ends specification
 //     cycle c. A c+3 response is sampled at the intervening negedge using its
 //     stable pre-edge value, before the rising edge that ends cycle c+3.
@@ -52,6 +54,7 @@ module tb_top;
     int last_cycles;
     int seed;
     string selected_test;
+    string vector_path;
 
     // Constants
     localparam logic [1:0] OP_DOT   = 2'd0;
@@ -226,6 +229,84 @@ module tb_top;
         chk_bit(out_valid, 1'b0, "stream drained");
     endtask
 
+    // Read one request per edge and check the response three cycles later.
+    task automatic vector_case(input string file_path);
+        typedef struct packed {
+            logic [31:0] dot;
+            logic [255:0] mx;
+            logic [7:0] scale;
+            logic [1023:0] fp;
+        } payload_t;
+        payload_t pending[3];
+        payload_t expected;
+        int fd;
+        int fields;
+        int count;
+        int slot;
+        int response_id;
+        fd = $fopen(file_path, "r");
+        if (fd === 0) begin
+            $display("FAIL: could not open vectors %s", file_path);
+            errors++;
+            return;
+        end
+        do_reset();
+        count = 0;
+        // Sample before driving to keep cycle attribution independent of the new request.
+        while (count < MAX_CYCLES - 8) begin
+            slot = count % 3;
+            response_id = count - 3;
+            if (count >= 3) begin
+                expected = pending[slot];
+                chk_bit(out_valid, 1'b1, $sformatf("T11 cycle=%0d valid", count));
+                chk_bit(out_err, 1'b0, $sformatf("T11 cycle=%0d err", count));
+                if (out_dot !== expected.dot || out_mx !== expected.mx ||
+                    out_scale !== expected.scale || out_fp !== expected.fp) begin
+                    $display("FAIL: T11 vector=%0d cycle=%0d payload=%08h/%h/%02h/%h expected=%08h/%h/%02h/%h",
+                             response_id, count, out_dot, out_mx, out_scale, out_fp,
+                             expected.dot, expected.mx, expected.scale, expected.fp);
+                    errors++;
+                end
+            end else begin
+                chk_bit(out_valid, 1'b0, $sformatf("T11 cycle=%0d prefill valid", count));
+            end
+            fields = $fscanf(fd, "%h %h %h %h %h %h %h %h %h %h %h %h %h",
+                             in_op, in_fmt_a, in_fmt_b, in_acc_clr, in_a, in_b, in_xa, in_xb, in_fp,
+                             expected.dot, expected.mx, expected.scale, expected.fp);
+            if (fields !== 13) begin
+                if (!$feof(fd) || (fields !== 0 && fields !== -1) || count < 3) begin
+                    $display("FAIL: malformed, empty or too short vector file at row %0d", count);
+                    errors++;
+                end
+                break;
+            end
+            pending[slot] = expected;
+            in_valid = 1'b1;
+            count++;
+            @(negedge clk);
+        end
+        drive_idle();
+        // Two remaining responses follow the first response checked at EOF.
+        repeat (2) begin
+            count++;
+            @(negedge clk);
+            if (count >= 3) begin
+                expected = pending[count % 3];
+                chk_bit(out_valid, 1'b1, $sformatf("T11 drain cycle=%0d valid", count));
+                chk_bit(out_err, 1'b0, $sformatf("T11 drain cycle=%0d err", count));
+                if ({out_dot, out_mx, out_scale, out_fp} !== expected) begin
+                    $display("FAIL: T11 drain vector=%0d payload=%h expected=%h",
+                             count - 3, {out_dot, out_mx, out_scale, out_fp}, expected);
+                    errors++;
+                end
+            end
+        end
+        @(negedge clk);
+        chk_bit(out_valid, 1'b0, "T11 drained");
+        $fclose(fd);
+    endtask
+
+    // Dispatch numbered protocol tests and the arithmetic vector suite.
     initial begin
         errors = 0;
         last_cycles = 0;
@@ -252,6 +333,16 @@ module tb_top;
         if (selected_test == "T04" || selected_test == "ALL") begin
             $display("TEST 4: Back-to-back mixed ordering");
             ordering_case();
+        end
+        if (selected_test == "T11" || (selected_test == "ALL" &&
+                                      $test$plusargs("VECTORS"))) begin
+            $display("TEST 11: Model-driven numerical vectors");
+            if ($value$plusargs("VECTORS=%s", vector_path))
+                vector_case(vector_path);
+            else begin
+                $display("FAIL: T11 requires +VECTORS=<path>");
+                errors++;
+            end
         end
 
         #(CLK_PERIOD);

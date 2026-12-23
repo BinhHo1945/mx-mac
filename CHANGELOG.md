@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.4] - 2026-12-23
+
+### Added
+
+- Exact rational DOT, QUANT and DEQ reference arithmetic with FP32 rounding tests.
+- Questa vector regression for the accumulator example, QUANT format checks, and all raw DEQ element codes at unit scale.
+
+### Fixed
+
+- Decode the sign at the format-specific bit position for right-aligned MX elements.
+
 ## [0.1.3] - 2026-12-23
 
 ### Changed

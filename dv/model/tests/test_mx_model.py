@@ -2,7 +2,9 @@
 
 from fractions import Fraction
 
-from model.mx_model import decode_element, decode_scale, is_invalid, lane_word
+import pytest
+
+from model.mx_model import decode_element, decode_scale, deq, dot, encode_fp32, is_invalid, lane_word, quant
 
 
 def test_e4m3_known_values_and_nan():
@@ -40,3 +42,41 @@ def test_invalid_operation_rules():
     assert is_invalid(0, 6, 0)
     assert is_invalid(0, 0, 6)
     assert not is_invalid(1, 0, 7)
+
+
+# Upper-bit noise must not change the sign of a right-aligned element.
+@pytest.mark.parametrize("code", [0x03, 0x13, 0x83, 0xF3])
+def test_mxfp4_ignores_upper_bits(code):
+    assert decode_element(4, code).value == Fraction(3, 2)
+    assert decode_element(4, code | 8).value == Fraction(-3, 2)
+
+
+# Anchor the accumulator oracle to the worked SPEC §6.2 example.
+def test_spec_dot_sequence():
+    acc = 0
+    for expected in (0x3F400000, 0x3FC00000, 0x40100000):
+        acc = dot(4, 4, 0x06010C03, 0x020F0406, 0x80, 0x7C, acc)
+        assert acc == expected
+
+
+# Verify result encodings at FP32 parity and subnormal boundaries.
+def test_fp32_ties_and_underflow():
+    assert encode_fp32(1 + Fraction(1, 1 << 24)) == 0x3F800000
+    assert encode_fp32(1 + Fraction(3, 1 << 24)) == 0x3F800002
+    assert encode_fp32(-Fraction(1, 1 << 150)) == 0x80000000
+    assert encode_fp32(Fraction((1 << 24) - 1, 1 << 150)) == 0x00800000
+
+
+# QUANT must retain floating-point zero sign and use even-code midpoint rounding.
+def test_quant_signed_zero_and_midpoints():
+    fp = 0x40800000 | (0x3F400000 << 32) | (0x3FE00000 << 64) | (0x80000000 << 96)
+    assert quant(4, fp) == (0x08040206, 0x7F)
+    assert quant(5, 0x80000000) == (0, 0)
+    assert quant(0, 0xFF800000 << (31 * 32)) == (0, 0xFF)
+
+
+# The smallest scaled MX element still fits exactly on the FP32 subnormal grid.
+def test_deq_exact_subnormal():
+    assert deq(5, 0x80, 0x7F) == 0xC0000000
+    assert deq(4, 0x08, 0x00) == 0x80000000
+    assert deq(1, 0x01, 0x00) == 0x40

@@ -9,16 +9,28 @@ SIM_OUT ?= ../sim_out
 PYTHON ?= python
 QUESTA ?= vsim
 VLOG ?= vlog
-.PHONY: model-test smoke clean
+VLIB ?= vlib
+.PHONY: model-test smoke regress vectors clean
 
 model-test:
 	$(PYTHON) -m pytest model/tests -q
 
 smoke:
 	mkdir -p $(SIM_OUT)/smoke
-	cd $(SIM_OUT)/smoke; vlib work
-	cd ..; $(VLOG) -work $(abspath $(SIM_OUT)/smoke/work) -sv -f rtl/rtl.f dv/mx_mac_sva.sv dv/tb_top.sv
-	cd $(SIM_OUT)/smoke; $(QUESTA) -c -lib work tb_top -do "run -all; quit -f"
+	cd "$(SIM_OUT)/smoke" && $(VLIB) work
+	cd .. && $(VLOG) -work "$(abspath $(SIM_OUT)/smoke/work)" -sv -f rtl/rtl.f dv/mx_mac_sva.sv dv/tb_top.sv
+	cd "$(SIM_OUT)/smoke" && $(QUESTA) -c -lib work tb_top -do "run -all; quit -f"
+
+vectors:
+	mkdir -p "$(SIM_OUT)/regress"
+	$(PYTHON) -m model.gen_vectors "$(SIM_OUT)/regress/arithmetic.hex"
+
+regress: model-test vectors
+	cd "$(SIM_OUT)/regress" && $(VLIB) work
+	cd .. && $(VLOG) -work "$(abspath $(SIM_OUT)/regress/work)" -sv -f rtl/rtl.f dv/mx_mac_sva.sv dv/tb_top.sv
+	cd "$(SIM_OUT)/regress" && $(QUESTA) -c -lib work tb_top +TEST=ALL +VECTORS=arithmetic.hex -do "run -all; quit -f"
+	grep -q 'ALL TESTS PASSED' "$(SIM_OUT)/regress/transcript"
+	! grep -Eq '(^|[[:space:]])FAIL:|\*\* (Error|Fatal)|TIMEOUT:|TEST FINISHED WITH' "$(SIM_OUT)/regress/transcript"
 
 clean:
 	rm -rf $(SIM_OUT)
