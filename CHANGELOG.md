@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.6] - 2026-12-23
+
+### Added
+
+- Frozen specification `docs/SPEC.md` version 1.0.
+- README with the operation summary, repository layout, requirements and build and test commands.
+
 ## [0.1.5] - 2026-12-23
 
 ### Added
