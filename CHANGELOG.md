@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.7] - 2026-12-23
+
+### Changed
+
+- Specification 1.1: section 3 states the bit positions of the sign, exponent and mantissa of an element; no behavior change.
+
 ## [0.1.6] - 2026-12-23
 
 ### Added

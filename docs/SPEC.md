@@ -1,6 +1,6 @@
 # Project 2 Spec: OCP MX / FP8 MAC (`mx_mac_top`)
 
-- Version: 1.0 (FROZEN)
+- Version: 1.1 (FROZEN)
 - Date: 2026-12-23
 - Status: Approved. Any change requires a version bump and a changelog entry.
 
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-23 | Initial frozen spec. |
+| 1.1 | 2026-12-23 | Section 3: state the sign, exponent and mantissa bit positions of an element. No behavior change. |
 
 ---
 
@@ -59,6 +60,8 @@ Single clock domain, rising edge of `clk`. `BLOCK = 32` is a fixed `localparam`;
 ## 3. Element and scale formats
 
 An element is right-aligned in its 8-bit lane. Unused upper bits are ignored on inputs and are 0 on outputs.
+
+For an element of width `w` (8, 6 or 4 bits), the sign bit is lane bit `w-1`, followed by the exponent field and then the mantissa field in bit 0 upward order: `[w-1]` = S, `[w-2 : m]` = E, `[m-1 : 0]` = M.
 
 | `fmt` | Format | Bits (S, E, M) | Bias | emax | Largest value (code) | Special values |
 |---|---|---|---|---|---|---|
