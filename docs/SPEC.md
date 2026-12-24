@@ -1,4 +1,4 @@
-# Project 2 Spec: OCP MX / FP8 MAC (`mx_mac_top`)
+# OCP MX / FP8 MAC (`mx_mac_top`)
 
 - Version: 1.1 (FROZEN)
 - Date: 2026-12-23
@@ -8,7 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-23 | Initial frozen spec. |
-| 1.1 | 2026-12-23 | Section 3: state the sign, exponent and mantissa bit positions of an element. No behavior change. |
+| 1.1 | 2026-12-23 | Section 3: state the sign, exponent and mantissa bit positions of an element. Shorten the title. No behavior change. |
 
 ---
 
